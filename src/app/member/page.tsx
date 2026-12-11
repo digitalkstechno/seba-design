@@ -112,25 +112,31 @@ const MemberContent: FC = () => {
   useEffect(() => {
     const fetchMembers = async () => {
       try {
-        let query = `/seba/member?search=${encodeURIComponent(searchTerm)}`
+        let query = `/seba/member?sebaOnly=true&search=${encodeURIComponent(searchTerm)}`
         if (urlCategory) query += `&category=${encodeURIComponent(urlCategory)}`
         if (urlSubCategory) query += `&subCategory=${encodeURIComponent(urlSubCategory)}`
         if (urlArea) query += `&area=${encodeURIComponent(urlArea)}`
 
         const { data } = await api.get(query)
         if (data.status === 'Success') {
+          const invalidValues = new Set(["null", "undefined", "n/a", "na", "none", "no seba no", "-"]);
           const getSebaNo = (item: any) => {
-            const rawSeba = (item.sebaNo || item.memberId || "").trim();
-            if (rawSeba && !/^[0-9a-fA-F]{24}$/.test(rawSeba)) {
+            const candidates = [item.sebaNo, item.memberId];
+            for (const candidate of candidates) {
+              if (candidate === null || candidate === undefined) continue;
+              const rawSeba = String(candidate).trim();
+              if (!rawSeba) continue;
+              if (invalidValues.has(rawSeba.toLowerCase())) continue;
+              if (/^[0-9a-fA-F]{24}$/.test(rawSeba)) continue;
               return rawSeba;
             }
             return "";
           };
 
-          const filtered = data.data;
+          const filtered = (data.data || []).filter((item: any) => Boolean(getSebaNo(item)));
 
           setMembers(filtered.map((item: any) => ({
-            id: item.memberId || item._id,
+            id: item._id || item.memberId,
             sebaNo: getSebaNo(item),
             name: item.name,
             category: item.category,

@@ -81,18 +81,25 @@ const ResultsContent: FC = () => {
   }, []);
 
   useEffect(() => {
+    let isMounted = true
     const fetchMembers = async () => {
+      setLoading(true)
       try {
-        let query = `/seba/member?`
-        if (urlCategory) query += `category=${encodeURIComponent(urlCategory)}&`
-        if (urlSubCategory) query += `subCategory=${encodeURIComponent(urlSubCategory)}&`
-        if (urlArea && urlArea !== "All Area") query += `area=${encodeURIComponent(urlArea)}&`
+        const params = new URLSearchParams()
+        if (urlCategory) params.append('category', urlCategory)
+        if (urlSubCategory) params.append('subCategory', urlSubCategory)
+        if (urlArea && urlArea !== "All Area") params.append('area', urlArea)
+        if (searchTerm.trim()) params.append('search', searchTerm.trim())
+
+        const queryString = params.toString()
+        const query = queryString ? `/seba/member?${queryString}` : `/seba/member`
 
         const { data } = await api.get(query)
+        if (!isMounted) return
         if (data.status === 'Success') {
           const filtered = data.data
           setMembers(filtered.map((item: any) => ({
-            id: item.memberId || item._id,
+            id: item._id || item.memberId,
             name: item.name,
             company: item.company,
             isCompany: Boolean(item.isCompany),
@@ -130,10 +137,18 @@ const ResultsContent: FC = () => {
       } catch (err) {
         console.error("Failed to fetch members", err)
       } finally {
-        setLoading(false);
+        if (isMounted) setLoading(false);
       }
     }
-    fetchMembers()
+
+    const timer = setTimeout(() => {
+      fetchMembers()
+    }, searchTerm ? 250 : 0)
+
+    return () => {
+      isMounted = false
+      clearTimeout(timer)
+    }
   }, [urlCategory, urlSubCategory, urlArea, refreshTrigger, searchTerm])
 
   return (
